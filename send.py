@@ -15,7 +15,7 @@ def secret(k):
 AVR_TOKEN, ORACLE_PAR_URL = secret("AVR_TOKEN"), secret("ORACLE_PAR_URL")
 AVR_ORG, VM_NAME, VM_SIZE = env("AVR_ORG"), env("VM_NAME", "encoded"), env("VM_SIZE", "4-vcpu")
 SANDBOX = env("SANDBOX")
-MAX_HOURS = int(env("MAX_HOURS", "8"))
+MAX_HOURS = int(env("MAX_HOURS", "2"))
 CPU = int((re.match(r"(\d+)", VM_SIZE) or [0, 4])[1])
 SELF_PAUSE, NET_CHECK, FORCE_PUSH = True, True, flag("FORCE_PUSH", False)
 CRF, PRESET = env("CRF", "23"), env("PRESET")
