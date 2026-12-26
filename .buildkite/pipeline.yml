@@ -1,9 +1,46 @@
+# Secrets (Buildkite secrets, not here): AVR_TOKEN, ORACLE_PAR_URL
 env:
+  # Avrea
   AVR_ORG: "org-01a275eff4a27184a79ba59b668c31dc"
   VM_NAME: "encoded"
   VM_SIZE: "4-vcpu"
+  SANDBOX: ""
   MAX_HOURS: "8"
+  SELF_PAUSE: "1"
+  NET_CHECK: "1"
+  FORCE_PUSH: "0"
+  # Encode
+  CRF: "23"
+  PRESET: ""
+  MAXRATE: ""
+  BUFSIZE: ""
+  SCALE: "1280:720"
+  # Auto CRF
+  SKIP_TEST: "0"
   TARGET_KBPS: "1020"
+  TEST_EACH: "1"
+  TEST_CRFS: "23 26"
+  SAMPLE_CLIP: "10"
+  SAMPLE_STEP: "60"
+  SAMPLE_MAX_SECS: "600"
+  TEST_VERIFY: "1"
+  TEST_USE_CAP: "0"
+  # Files
+  LINKS_FILE: "links.txt"
+  NAME_FROM_SERVER: "1"
+  DOWNLOAD_PARALLEL: "2"
+  MIN_FREE_GB: "3"
+  BATCH_COUNT: "0"
+  # Oracle upload (add ORACLE_PREFIX to choose the folder; default encoded/<date_time>)
+  ZIP_SERIES: "1"
+  VOLUME_SIZE: "5900m"
+  MAX_ZIP_MB: "10000"
+  UPLOAD_PARALLEL: "2"
+  UPLOAD_LOGS: "1"
+  STOP_AFTER_UPLOAD: "1"
+  # Safety: 1 = overwrite a running job / delete results that were not uploaded
+  REPLACE_RUNNING: "0"
+  DISCARD_OLD: "0"
 
 steps:
   - block: ":clipboard: Links or script"
