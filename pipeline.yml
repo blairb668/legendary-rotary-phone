@@ -1,0 +1,19 @@
+env:
+  AVR_ORG: "org-01a275eff4a27184a79ba59b668c31dc"
+  VM_NAME: "encoded"
+  VM_SIZE: "4-vcpu"
+  MAX_HOURS: "8"
+  TARGET_KBPS: "1020"
+
+steps:
+  - block: ":clipboard: Links or script"
+    fields:
+      - text: "Paste links or a download script (blank = links.txt in the repo)"
+        key: "links"
+        required: false
+
+  - label: ":clapper: Send to encoder"
+    command: "bash .buildkite/run.sh"
+    concurrency: 1
+    concurrency_group: "avrea-encoder"
+    timeout_in_minutes: 180
