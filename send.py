@@ -12,23 +12,47 @@ def secret(k):
     except FileNotFoundError: return ""
     return r.stdout.strip() if r.returncode == 0 else ""
 
-AVR_TOKEN, ORACLE_PAR_URL = secret("AVR_TOKEN"), secret("ORACLE_PAR_URL")
+# every setting is an env var (set them in .buildkite/pipeline.yml); the value here is the default
+AVR_TOKEN, ORACLE_PAR_URL = secret("AVR_TOKEN"), secret("ORACLE_PAR_URL")   # secrets: never put these in the repo
+# --- Avrea ---
 AVR_ORG, VM_NAME, VM_SIZE = env("AVR_ORG"), env("VM_NAME", "encoded"), env("VM_SIZE", "4-vcpu")
-SANDBOX = env("SANDBOX")
-MAX_HOURS = int(env("MAX_HOURS", "2"))
+SANDBOX = env("SANDBOX")                  # use another VM id / name
+MAX_HOURS = int(env("MAX_HOURS", "8"))
 CPU = int((re.match(r"(\d+)", VM_SIZE) or [0, 4])[1])
-SELF_PAUSE, NET_CHECK, FORCE_PUSH = True, True, flag("FORCE_PUSH", False)
+SELF_PAUSE = flag("SELF_PAUSE", True)
+NET_CHECK = flag("NET_CHECK", True)
+FORCE_PUSH = flag("FORCE_PUSH", False)
+# --- Encode ---
 CRF, PRESET = env("CRF", "23"), env("PRESET")
 MAXRATE, BUFSIZE, SCALE = env("MAXRATE"), env("BUFSIZE"), env("SCALE", "1280:720")
+# --- Auto CRF ---
 AUTO_CRF = not flag("SKIP_TEST", False)
-TARGET_KBPS = int(env("TARGET_KBPS", "990"))
-TEST_EACH, TEST_VERIFY, TEST_USE_CAP = True, True, False
-TEST_CRFS, SAMPLE_CLIP, SAMPLE_STEP, SAMPLE_MAX_SECS = [23, 26], 10, 60, 600
+TARGET_KBPS = int(env("TARGET_KBPS", "1020"))
+TEST_EACH = flag("TEST_EACH", True)
+TEST_CRFS = [float(x) for x in env("TEST_CRFS", "23 26").replace(",", " ").split()]
+TEST_CRFS = [int(x) if x.is_integer() else x for x in TEST_CRFS]
+SAMPLE_CLIP = int(env("SAMPLE_CLIP", "10"))
+SAMPLE_STEP = int(env("SAMPLE_STEP", "60"))
+SAMPLE_MAX_SECS = int(env("SAMPLE_MAX_SECS", "600"))
+TEST_VERIFY = flag("TEST_VERIFY", True)
+TEST_USE_CAP = flag("TEST_USE_CAP", False)
+# --- Files ---
 EXTS = {".mp4", ".mov", ".avi", ".mkv", ".flv", ".wmv", ".webm", ".mpeg", ".mpg", ".m4v"}
-DOWNLOAD_PARALLEL, MIN_FREE_GB = 2, 3
+LINKS_FILE = env("LINKS_FILE", "links.txt")
+DOWNLOAD_PARALLEL = int(env("DOWNLOAD_PARALLEL", "2"))
+MIN_FREE_GB = int(env("MIN_FREE_GB", "3"))
+BATCH_COUNT = int(env("BATCH_COUNT", "0"))        # 0 = all links
+# --- Oracle upload ---
 ORACLE_PREFIX = env("ORACLE_PREFIX", "encoded/" + time.strftime("%Y-%m-%d_%H%M", time.gmtime()))
-ZIP_SERIES, VOLUME_SIZE, MAX_ZIP_MB, UPLOAD_PARALLEL = flag("ZIP_SERIES", True), "5900m", 10000, 2
-STOP_AFTER_UPLOAD = True
+ZIP_SERIES = flag("ZIP_SERIES", True)
+VOLUME_SIZE = env("VOLUME_SIZE", "5900m")
+MAX_ZIP_MB = int(env("MAX_ZIP_MB", "10000"))
+UPLOAD_PARALLEL = int(env("UPLOAD_PARALLEL", "2"))
+UPLOAD_LOGS = flag("UPLOAD_LOGS", True)
+STOP_AFTER_UPLOAD = flag("STOP_AFTER_UPLOAD", True)
+if PRESET not in ("", "ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow", "slower", "veryslow", "placebo"):
+    sys.exit(f"PRESET looks wrong: {PRESET!r}")
+if not re.fullmatch(r"\d+(\.\d+)?", CRF): sys.exit(f"CRF looks wrong: {CRF!r}")
 LOG, STATE = pathlib.Path("avrea_log.txt").resolve(), pathlib.Path("avrea_batch.json").resolve()
 DEST_DIR = "./out"
 
@@ -91,7 +115,7 @@ def make_script():
                   .replace("__PUSH__", "1" if push else "0")
                   .replace("__DLPAR__", str(max(1, int(DOWNLOAD_PARALLEL)))).replace("__MINFREE__", str(MIN_FREE_GB)))
 
-NAME_FROM_SERVER = True   # True = the file name comes from the server of each link (Content-Disposition, else the final URL after redirects);
+NAME_FROM_SERVER = flag("NAME_FROM_SERVER", True)   # True = the file name comes from the server of each link (Content-Disposition, else the final URL after redirects);
                           # the name in your txt is only the fallback when the server gives none. False = use the names in the txt.
 _SRV_NAMES = {}
 def server_name(url):
@@ -1194,7 +1218,7 @@ def install_post(vmid):
         return True                                         # an upload is running right now: leave it alone
     env_txt = "".join(f"export {k}={shlex.quote(str(v))}\n" for k, v in dict(
         WORK=WORK, ORACLE_PAR_URL=ORACLE_PAR_URL, ORACLE_PREFIX=ORACLE_PREFIX, ZIP_SERIES="1" if ZIP_SERIES else "0", VOLUME_SIZE=VOLUME_SIZE,
-        MAX_ZIP_MB=MAX_ZIP_MB, UPLOAD_PARALLEL=UPLOAD_PARALLEL, UPLOAD_LOGS="1", VM_REF=str(vmid)).items())
+        MAX_ZIP_MB=MAX_ZIP_MB, UPLOAD_PARALLEL=UPLOAD_PARALLEL, UPLOAD_LOGS="1" if UPLOAD_LOGS else "0", VM_REF=str(vmid)).items())
     put_bytes(WORK + "/.bh_env", env_txt); run_on(None, f"chmod 600 {WORK}/.bh_env", 30)
     put_bytes(WORK + "/post.py", POST_PY)
     put_bytes(WORK + "/stop.sh", "#!/bin/bash\ntrue\n")          # job.sh runs stop.sh when the encode ends: it must NOT pause the VM before the upload
@@ -1295,9 +1319,10 @@ def main():
     if not ORACLE_PAR_URL.startswith("https://"): sys.exit("missing secret ORACLE_PAR_URL")
     os.environ["AVR_TOKEN"] = AVR_TOKEN
     if AVR_ORG: os.environ["AVR_ORG"] = AVR_ORG
-    text = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "links.txt").read_text(encoding="utf-8-sig").replace("\r\n", "\n")
+    text = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else LINKS_FILE).read_text(encoding="utf-8-sig").replace("\r\n", "\n")
     script = is_script(text)
     recs = [] if script else parse_links(text)
+    if BATCH_COUNT: recs = recs[:BATCH_COUNT]
     for r in recs: r["mtime"] = time.time()
     if not script and not recs: sys.exit("links file has no links and is not a Python script")
     rc, _, al = avr("auth", "status")
@@ -1306,7 +1331,7 @@ def main():
     ref = SANDBOX or VM_NAME
     if vm_info(ref) and not flag("DISCARD_OLD", False):
         wake_vm(ref)
-        if vm_busy(ref): sys.exit("the VM is still encoding / uploading. Nothing was touched.")
+        if vm_busy(ref) and not flag("REPLACE_RUNNING", False): sys.exit("the VM is still encoding / uploading. Nothing was touched.")
         out, _ = run_on(None, f"cd {WORK} 2>/dev/null && ls out/* >/dev/null 2>&1 && [ ! -e post.done ] && echo UNSENT", 30)
         if "UNSENT" in out: sys.exit("the last batch has results that were not uploaded. Set DISCARD_OLD=1 to delete them.")
 
