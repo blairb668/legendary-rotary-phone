@@ -1,56 +1,254 @@
 # Secrets (Buildkite secrets, not here): AVR_TOKEN, ORACLE_PAR_URL
-env:
-  # Avrea
-  AVR_ORG: "org-01a275eff4a27184a79ba59b668c31dc"
-  VM_NAME: "encoded"
-  VM_SIZE: "4-vcpu"
-  SANDBOX: ""
-  MAX_HOURS: "8"
-  SELF_PAUSE: "1"
-  NET_CHECK: "1"
-  FORCE_PUSH: "0"
-  # Encode
-  CRF: "23"
-  PRESET: ""
-  MAXRATE: ""
-  BUFSIZE: ""
-  SCALE: "1280:720"
-  # Auto CRF
-  SKIP_TEST: "0"
-  TARGET_KBPS: "1020"
-  TEST_EACH: "1"
-  TEST_CRFS: "23 26"
-  SAMPLE_CLIP: "10"
-  SAMPLE_STEP: "60"
-  SAMPLE_MAX_SECS: "600"
-  TEST_VERIFY: "1"
-  TEST_USE_CAP: "0"
-  # Files
-  LINKS_FILE: "links.txt"
-  NAME_FROM_SERVER: "1"
-  DOWNLOAD_PARALLEL: "2"
-  MIN_FREE_GB: "3"
-  BATCH_COUNT: "0"
-  # Oracle upload (add ORACLE_PREFIX to choose the folder; default encoded/<date_time>)
-  ZIP_SERIES: "1"
-  VOLUME_SIZE: "5900m"
-  MAX_ZIP_MB: "10000"
-  UPLOAD_PARALLEL: "2"
-  UPLOAD_LOGS: "1"
-  STOP_AFTER_UPLOAD: "1"
-  # Safety: 1 = overwrite a running job / delete results that were not uploaded
-  REPLACE_RUNNING: "0"
-  DISCARD_OLD: "0"
-
+# Change a form default here; the form value is what the job uses.
 steps:
-  - block: ":clipboard: Links or script"
-    fields:
-      - text: "Paste links or a download script (blank = links.txt in the repo)"
-        key: "links"
-        required: false
-
-  - label: ":clapper: Send to encoder"
-    command: "bash .buildkite/run.sh"
-    concurrency: 1
-    concurrency_group: "avrea-encoder"
-    timeout_in_minutes: 180
+- block: ':clipboard: Encoder settings'
+  fields:
+  - text: Links or download script
+    key: links
+    required: false
+    hint: Blank = use the links file in the repo
+  - text: CRF
+    key: CRF
+    required: false
+    default: '23'
+    hint: Used when CRF tests are skipped
+  - select: Preset
+    key: PRESET
+    required: false
+    default: default
+    options:
+    - label: default
+      value: default
+    - label: ultrafast
+      value: ultrafast
+    - label: superfast
+      value: superfast
+    - label: veryfast
+      value: veryfast
+    - label: faster
+      value: faster
+    - label: fast
+      value: fast
+    - label: medium
+      value: medium
+    - label: slow
+      value: slow
+    - label: slower
+      value: slower
+    - label: veryslow
+      value: veryslow
+  - text: Scale
+    key: SCALE
+    required: false
+    default: 1280:720
+  - text: Max rate
+    key: MAXRATE
+    required: false
+    hint: Blank = none
+  - text: Buffer size
+    key: BUFSIZE
+    required: false
+    hint: Blank = none
+  - select: Skip CRF tests
+    key: SKIP_TEST
+    required: false
+    default: '0'
+    options:
+    - label: 'Yes'
+      value: '1'
+    - label: 'No'
+      value: '0'
+  - text: Target kbps
+    key: TARGET_KBPS
+    required: false
+    default: '1020'
+  - text: CRFs to test
+    key: TEST_CRFS
+    required: false
+    default: 23 26
+  - select: Test every video
+    key: TEST_EACH
+    required: false
+    default: '1'
+    options:
+    - label: 'Yes'
+      value: '1'
+    - label: 'No'
+      value: '0'
+  - text: Sample clip (seconds)
+    key: SAMPLE_CLIP
+    required: false
+    default: '10'
+  - text: Sample every (seconds)
+    key: SAMPLE_STEP
+    required: false
+    default: '60'
+  - text: Sample max (seconds)
+    key: SAMPLE_MAX_SECS
+    required: false
+    default: '600'
+  - select: Verify test result
+    key: TEST_VERIFY
+    required: false
+    default: '1'
+    options:
+    - label: 'Yes'
+      value: '1'
+    - label: 'No'
+      value: '0'
+  - select: Use cap in tests
+    key: TEST_USE_CAP
+    required: false
+    default: '0'
+    options:
+    - label: 'Yes'
+      value: '1'
+    - label: 'No'
+      value: '0'
+  - text: Oracle folder
+    key: ORACLE_PREFIX
+    required: false
+    hint: Blank = encoded/date_time
+  - select: Zip series
+    key: ZIP_SERIES
+    required: false
+    default: '1'
+    options:
+    - label: 'Yes'
+      value: '1'
+    - label: 'No'
+      value: '0'
+  - text: Zip volume size
+    key: VOLUME_SIZE
+    required: false
+    default: 5900m
+  - text: Max zip MB
+    key: MAX_ZIP_MB
+    required: false
+    default: '10000'
+  - text: Parallel uploads
+    key: UPLOAD_PARALLEL
+    required: false
+    default: '2'
+  - select: Upload logs
+    key: UPLOAD_LOGS
+    required: false
+    default: '1'
+    options:
+    - label: 'Yes'
+      value: '1'
+    - label: 'No'
+      value: '0'
+  - select: Pause VM after upload
+    key: STOP_AFTER_UPLOAD
+    required: false
+    default: '1'
+    options:
+    - label: 'Yes'
+      value: '1'
+    - label: 'No'
+      value: '0'
+  - text: Links file in repo
+    key: LINKS_FILE
+    required: false
+    default: links.txt
+  - select: Names from server
+    key: NAME_FROM_SERVER
+    required: false
+    default: '1'
+    options:
+    - label: 'Yes'
+      value: '1'
+    - label: 'No'
+      value: '0'
+  - text: Parallel downloads
+    key: DOWNLOAD_PARALLEL
+    required: false
+    default: '2'
+  - text: Minimum free GB
+    key: MIN_FREE_GB
+    required: false
+    default: '3'
+  - text: Number of links
+    key: BATCH_COUNT
+    required: false
+    default: '0'
+    hint: 0 = all
+  - text: Avrea organisation
+    key: AVR_ORG
+    required: false
+    default: org-01a275eff4a27184a79ba59b668c31dc
+  - text: VM name
+    key: VM_NAME
+    required: false
+    default: encoded
+  - select: VM size
+    key: VM_SIZE
+    required: false
+    default: 4-vcpu
+    options:
+    - label: 2-vcpu
+      value: 2-vcpu
+    - label: 4-vcpu
+      value: 4-vcpu
+    - label: 8-vcpu
+      value: 8-vcpu
+    - label: 16-vcpu
+      value: 16-vcpu
+  - text: Other VM id or name
+    key: SANDBOX
+    required: false
+  - text: Max VM hours
+    key: MAX_HOURS
+    required: false
+    default: '8'
+  - select: VM pauses itself
+    key: SELF_PAUSE
+    required: false
+    default: '1'
+    options:
+    - label: 'Yes'
+      value: '1'
+    - label: 'No'
+      value: '0'
+  - select: Network check
+    key: NET_CHECK
+    required: false
+    default: '1'
+    options:
+    - label: 'Yes'
+      value: '1'
+    - label: 'No'
+      value: '0'
+  - select: Force file push
+    key: FORCE_PUSH
+    required: false
+    default: '0'
+    options:
+    - label: 'Yes'
+      value: '1'
+    - label: 'No'
+      value: '0'
+  - select: Replace a running job
+    key: REPLACE_RUNNING
+    required: false
+    default: '0'
+    options:
+    - label: 'Yes'
+      value: '1'
+    - label: 'No'
+      value: '0'
+  - select: Delete results not uploaded
+    key: DISCARD_OLD
+    required: false
+    default: '0'
+    options:
+    - label: 'Yes'
+      value: '1'
+    - label: 'No'
+      value: '0'
+- label: ':clapper: Send to encoder'
+  command: bash .buildkite/run.sh
+  concurrency: 1
+  concurrency_group: avrea-encoder
+  timeout_in_minutes: 180
